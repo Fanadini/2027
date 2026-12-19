@@ -230,6 +230,7 @@ const F={
  mes:v=>[MES[v.m-1],`<label>Tema del mes<input id="f-theme" name="theme" maxlength="60" placeholder="Ej.: salir a vender" value="${esc(v.theme)}"></label>
   <label>Objetivo a fin de mes<input id="f-target" name="target" type="number" step="any" inputmode="decimal" placeholder="Automático: ${fmt(obj(v.m))}" value="${v.target??''}"></label>`],
  celda:v=>[area(v.b),`<label>Acción concreta<textarea id="f-t" name="t" rows="3" maxlength="90" placeholder="Ej.: entrenar 3 veces por semana">${esc(v.t)}</textarea></label><label class="ck"><input id="f-done" type="checkbox" name="done" ${v.done?'checked':''}>Hecha</label>`],
+ areas:()=>['Tus 8 áreas',`<div class="r">${IDX.map(b=>`<label>Área ${IDX.indexOf(b)+1}<input id="f-a${b}" name="a${b}" maxlength="24" placeholder="${AREAS[b]}" value="${esc(area(b))}"></label>`).join('')}</div>`],
  area:v=>['Nombre del área',`<label>Área<input id="f-area" name="area" required maxlength="24" value="${esc(v.area)}"></label>`]};
 function open_(k,v={}){if(!ready)return toast('Todavía no se cargaron tus datos. Esperá un segundo.');
   form={k,v};const[t,h]=F[k](v),d=$('#dlg'),del=v.id;
@@ -246,6 +247,7 @@ function guardar(k,v,o){
   if(k=='avance')avance(o.value);
   if(k=='mes')setCfg({months:{...cfg().months,[v.m]:o}});
   if(k=='celda'){const cells={...mb(v.b).cells};if(o.t)cells[v.c]=o;else delete cells[v.c];save('mandala','b'+v.b,{...mb(v.b),cells})}
+  if(k=='areas')for(const b of IDX){const n=o['a'+b]||AREAS[b];if(n!=area(b))save('mandala','b'+b,{...mb(b),area:n})}
   if(k=='area'){if(!o.area)return'Escribí un nombre.';save('mandala','b'+v.b,{...mb(v.b),area:o.area})}}
 function borrar(c,id,t,end){const old=S[c][id];if(save(c,id,null))toast(t,()=>save(c,id,old),end)}
 
@@ -268,7 +270,7 @@ function hero(){const g=G(),c=cfg();let h;
   $('#hero').classList.toggle('sin',view=='mandala');
   if(view=='mes'||view=='mandala'){const t=c.months?.[mes]?.theme;
     h=view=='mes'?`<div class="mnav"><h1 class="mid">${MES[mes-1]}</h1><button id="pv" data-a="mes" data-d="-1" aria-label="Mes anterior" ${mes==1?'disabled':''}>‹</button><button id="nx" data-a="mes" data-d="1" aria-label="Mes siguiente" ${mes==12?'disabled':''}>›</button></div><div class="bar0"><button id="tm" data-a="tema">${ic('ed')}${esc(t||'Elegir tema del mes')}</button><button class="pri" id="ad" data-a="nuevo">${ic('mas')}Agregar</button></div>`
-    :`<h1 class="mid">Mandala ${Y}</h1><p class="mut" style="margin-top:8px">Tu meta en el centro, 8 áreas alrededor y 8 acciones por área. Hiciste ${IDX.reduce((n,b)=>n+hechas(b),0)} de ${IDX.reduce((n,b)=>n+IDX.filter(c=>cel(b,c)).length,0)} acciones cargadas.</p>`}
+    :`<h1 class="mid">Mandala ${Y}</h1><p class="mut" style="margin-top:8px">Tu meta en el centro, 8 áreas alrededor y 8 acciones por área.${(t=>t?` Hiciste ${IDX.reduce((n,b)=>n+hechas(b),0)} de ${t}.`:'')(IDX.reduce((n,b)=>n+IDX.filter(c=>cel(b,c)).length,0))}</p><div class="bar0"><button id="eas" data-a="areas">${ic('ed')}Editar áreas</button></div>`}
   else if(view=='meta')h=`<h1 class="mid">${esc(c.goal||'Una sola meta')}</h1>${c.why?`<p class="mut" style="margin-top:8px">${esc(c.why)}</p>`:''}<div class="bar0"><button class="pri" id="av" data-a="${g.ok?'avance':'meta'}">${g.ok?'Registrar avance':'Definir mi meta'}</button>${g.ok?`<button id="em" data-a="meta">${ic('ed')}Editar meta</button>`:''}</div>`;
   else{const f=num(iso(1,1))-num(HOY);h=`<h1>${Y}</h1>${barra||'<p style="margin-top:10px">Elegí una sola meta para el año. El caminante sube a medida que avanzás.</p>'}<div class="bar0"><button class="pri" id="av" data-a="${g.ok?'avance':'meta'}">${g.ok?'Registrar avance':'Definir mi meta'}</button>${f>0?`<span class="mut sm">${f==1?'Falta 1 día':'Faltan '+f+' días'} para empezar</span>`:''}</div>`}
   $('#ht').innerHTML=h;escena()}
@@ -307,11 +309,11 @@ const hechas=b=>IDX.filter(c=>cel(b,c)?.done).length;
 function q(b,c,pre){const id=`${pre}${b}-${c}`;
   if(b==4&&c==4)return `<button class="q ct" id="${id}" data-a="meta"><span>${esc(cfg().goal||Y)}</span></button>`;
   if(b==4)return `<button class="q ar ${sel==c?'se':''}" id="${id}" data-a="area" data-b="${c}"><span>${esc(area(c))}</span></button>`;
-  if(c==4)return `<button class="q ar" id="${id}" data-a="${pre=='z'?'volver':'area'}" data-b="${b}"><span>${esc(area(b))}</span></button>`;
+  if(c==4)return `<button class="q ar" id="${id}" data-a="edarea" data-b="${b}" aria-label="Cambiar nombre: ${esc(area(b))}"><span>${esc(area(b))}</span></button>`;
   const x=cel(b,c);return `<button class="q ${x?x.done?'dn':'':'v'}" id="${id}" data-a="celda" data-b="${b}" data-c="${c}" aria-label="${x?esc(x.t):'Agregar acción en '+esc(area(b))}"><span>${x?esc(x.t):'+'}</span></button>`}
 const bloque=(b,p)=>`<div class="bl">${[0,1,2,3,4,5,6,7,8].map(c=>q(b,c,p)).join('')}</div>`;
 function vMandala(){const b=sel;return `<div class="man"><div><div class="m9">${[0,1,2,3,4,5,6,7,8].map(i=>bloque(i,'g')).join('')}</div>
-  <div class="m3">${bloque(b<0?4:b,'z')}<div class="mn"><div class="mini">${[0,1,2,3,4,5,6,7,8].map(i=>`<button id="i${i}" data-a="area" data-b="${i}" aria-pressed="${(b<0?4:b)==i}" aria-label="${i==4?'Centro':esc(area(i))}">${[0,1,2,3,4,5,6,7,8].map(c=>`<i class="${i==4||c==4?'f':cel(i,c)?.done?'h':cel(i,c)?'f':''}"></i>`).join('')}</button>`).join('')}</div><p class="mut sm">${b<0?'Tocá un área para abrir sus 8 acciones.':'Tocá el centro para volver a tu meta, o saltá a otra área desde el mapa.'}</p></div></div></div>
+  <div class="m3">${bloque(b<0?4:b,'z')}<div class="mn"><div class="mini">${[0,1,2,3,4,5,6,7,8].map(i=>`<button id="i${i}" data-a="area" data-b="${i}" aria-pressed="${(b<0?4:b)==i}" aria-label="${i==4?'Centro':esc(area(i))}">${[0,1,2,3,4,5,6,7,8].map(c=>`<i class="${i==4||c==4?'f':cel(i,c)?.done?'h':cel(i,c)?'f':''}"></i>`).join('')}</button>`).join('')}</div><p class="mut sm">${b<0?'Tocá un área para abrir sus 8 acciones.':'Tocá el centro para cambiar el nombre del área. Para ir a otra, usá el mapa.'}</p></div></div></div>
   <div class="side">${b<0?`<section><h3>Cómo va cada área</h3>${IDX.map(i=>`<button class="mr" style="grid-template-columns:112px 1fr auto" id="p${i}" data-a="area" data-b="${i}"><span>${esc(area(i))}</span><span class="prog"><i style="width:${hechas(i)/8*100}%"></i></span><b>${hechas(i)}/8</b></button>`).join('')}</section>`:`<section><div class="bar0"><h3>${esc(area(b))}</h3><span class="sp"></span><span class="mut">${hechas(b)}/8</span><button id="ea" data-a="edarea" data-b="${b}" aria-label="Cambiar nombre del área">${ic('ed')}</button></div>${IDX.map(c=>{const x=cel(b,c);return x?`<div style="display:flex"><button class="li" id="k${c}" data-a="tilde" data-b="${b}" data-c="${c}" aria-pressed="${!!x.done}"><span class="k">${x.done?ic('ok'):''}</span><span class="x">${esc(x.t)}</span></button><button class="del" data-a="celda" data-b="${b}" data-c="${c}" aria-label="Editar acción">${ic('ed')}</button></div>`:`<button class="li mut" id="k${c}" data-a="celda" data-b="${b}" data-c="${c}">${ic('mas')}Agregar acción</button>`}).join('')}<button id="vo" data-a="volver" style="margin-top:8px">Ver todas las áreas</button></section>`}</div></div>`}
 
 function vMeta(){const g=G();if(!g.ok)return `<p style="max-width:60ch">Poné un número de partida y uno de llegada. Con eso se arma un objetivo para cada mes, que después podés ajustar.</p>`;
@@ -338,7 +340,7 @@ const A={ir:e=>{ir(e.v);try{history.replaceState(null,'','#'+e.v)}catch{}},mes:e
  dellog:e=>{const before=cfg().current,old=S.log[e.id];if(!save('log',e.id,null))return;const L=list('log').sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:a.id<b.id?1:-1);setCfg({current:L[0]?.value??cfg().start});toast('Registro eliminado',()=>{save('log',e.id,old);setCfg({current:before})})},
  cuenta:()=>open_('cuenta'),clave:()=>open_('clave'),tema_:()=>open_('tema',{...TEMA0,...S.config.tema}),preset:e=>{TEMAS[e.i].slice(1).forEach((c,i)=>$('#f-'+['ac','sec','bg','ink'][i]).value=c);tema(leer())},salir:()=>sb.auth.signOut({scope:'local'}),modoLogin:e=>{ml=e.v;const c=ml=='crear';$('#lt-in').ariaPressed=!c;$('#lt-up').ariaPressed=c;$('#lh').hidden=!c;$('#le').hidden=true;$('#lb').textContent=c?'Crear usuario':'Ingresar';$('#lp').autocomplete=c?'new-password':'current-password'},
  cerrar:()=>$('#dlg').close(),delform:()=>{const{k,v}=form;$('#dlg').close();borrar(k=='evento'?'events':'weekly',v.id,'Eliminado')},
- area:e=>{sel=+e.b==4?-1:+e.b;draw()},volver:()=>{sel=-1;draw()},celda:e=>{sel=+e.b;open_('celda',{...cel(e.b,e.c),b:+e.b,c:+e.c})},edarea:e=>open_('area',{b:+e.b,area:area(e.b)}),
+ area:e=>{sel=+e.b==4?-1:+e.b;draw()},volver:()=>{sel=-1;draw()},celda:e=>{sel=+e.b;open_('celda',{...cel(e.b,e.c),b:+e.b,c:+e.c})},areas:()=>open_('areas'),edarea:e=>open_('area',{b:+e.b,area:area(e.b)}),
  tilde:e=>{const b=mb(e.b),x=cel(e.b,e.c);save('mandala','b'+e.b,{...b,cells:{...b.cells,[e.c]:{...x,done:!x.done}}})}};
 let mudo=false;
 document.addEventListener('click',e=>{if(mudo){mudo=false;e.preventDefault();return}
